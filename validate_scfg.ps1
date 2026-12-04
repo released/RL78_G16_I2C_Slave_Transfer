@@ -94,6 +94,23 @@ if($mcu -eq 'G16'){
         $mtpj.SelectSingleNode('//LinkOptionOcdbgValue-0').InnerText -ieq '85') 'G16 CC-RL OCD must be enabled with value85.'
     Require ($mtpj.SelectSingleNode('//LinkOptionSecurityOptByte-0').InnerText -ceq 'False' -and
         [string]::IsNullOrWhiteSpace($mtpj.SelectSingleNode('//LinkOptionSecurityOptByteValue-0').InnerText)) 'G16 security option byte must be disabled and empty; preserve the separate security ID.'
+    $securityNode=$mtpj.SelectSingleNode('//LinkOptionSecurityId-0')
+    Require ($mtpj.SelectNodes('//LinkOptionSecurityId-0').Count -eq 1 -and
+        $null -ne $securityNode -and $securityNode.InnerText -cmatch '^[0-9A-Fa-f]{20}$') 'G16 security ID must explicitly contain ten bytes; an empty linker field leaves an unsafe HEX gap.'
+    $securityId=$securityNode.InnerText.ToUpperInvariant()
+    Require ($securityId -cne 'FFFFFFFFFFFFFFFFFFFF') 'G16 security ID must not be all FF.'
+    $debugOwners=$mtpj.SelectNodes('//*[DebuggerProperty-EssentialProperty-Flash-IdCode-Length]')
+    Require ($debugOwners.Count -gt 0) 'Missing G16 debugger security ID settings.'
+    foreach($owner in $debugOwners){
+        Require ($owner.SelectSingleNode('DebuggerProperty-EssentialProperty-Flash-IdCode-Length').InnerText -eq '10') 'G16 debugger security ID must contain ten bytes.'
+        $debugId=''
+        foreach($offset in 0..9){
+            $node=$owner.SelectSingleNode('DebuggerProperty-EssentialProperty-Flash-IdCode-Code'+$offset)
+            Require ($null -ne $node -and $node.InnerText -cmatch '^\d{1,3}$' -and [int]$node.InnerText -le 255) 'Malformed G16 debugger security ID byte.'
+            $debugId+=('{0:X2}' -f [int]$node.InnerText)
+        }
+        Require ($debugId -ceq $securityId) 'G16 linker and debugger security ID values must match.'
+    }
     if($LinkedImagePath){
         $image=[IO.Path]::GetFullPath($LinkedImagePath)
         Require ($image.StartsWith($Project+'\',[StringComparison]::OrdinalIgnoreCase)) 'Linked image must belong to the selected project.'
@@ -114,7 +131,7 @@ if($mcu -eq 'G16'){
                     Require ($start+$count -le 4294967296L) 'Intel HEX address overflow.'
                     for($i=0;$i -lt $count;$i++){
                         $at=$start+$i
-                        if($at -ge 0xC0 -and $at -le 0xC3){
+                        if($at -ge 0xC0 -and $at -le 0xCD){
                             $key=[int]$at
                             Require (!$found.ContainsKey($key)) 'Overlapping linked option-byte records.'
                             $found[$key]=$record[4+$i]
@@ -145,7 +162,12 @@ if($mcu -eq 'G16'){
             Require ($found.ContainsKey([int](0xC0+$offset)) -and
                 $found[[int](0xC0+$offset)] -eq $optionBytes[$offset]) ('Linked G16 option byte mismatch/missing at '+('{0:X2}' -f (0xC0+$offset)))
         }
+        foreach($offset in 0..9){
+            Require ($found.ContainsKey([int](0xC4+$offset)) -and
+                $found[[int](0xC4+$offset)] -eq [Convert]::ToInt32($securityId.Substring($offset*2,2),16)) ('Linked G16 security ID mismatch/missing at '+('{0:X2}' -f (0xC4+$offset)))
+        }
         Write-Host 'PASS linked G16 C0..C3 match the CC-RL profile; SC-derived C1..C3; C0=EE/C2=F9/C3=85.'
+        Write-Host 'PASS linked G16 C4..CD security ID matches the explicit linker and debugger settings.'
     }
 }elseif($LinkedImagePath){
     throw 'Linked option-byte verification currently supports G16 only.'

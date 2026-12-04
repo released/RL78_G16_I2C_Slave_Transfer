@@ -291,7 +291,7 @@ C:\Program Files (x86)\Renesas Electronics\CS+\CC\FAA\V1.04.02
       <GeneralOptionEnableParallelBuilding-0>True</GeneralOptionEnableParallelBuilding-0>
       <GeneralOptionErrorFolder-0>%BuildModeName%</GeneralOptionErrorFolder-0>
       <GeneralOptionUseMda-0>None</GeneralOptionUseMda-0>
-      <LinkOptionSecurityId-0 />
+      <LinkOptionSecurityId-0>00000000000000000000</LinkOptionSecurityId-0>
       <GeneralOptionErrorFileName-0>%ProjectName%.err</GeneralOptionErrorFileName-0>
       <GeneralOptionGroupMessages-0>False</GeneralOptionGroupMessages-0>
       <GeneralOptionObjPath-0>%BuildModeName%</GeneralOptionObjPath-0>

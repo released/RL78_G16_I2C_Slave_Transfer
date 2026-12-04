@@ -10,6 +10,11 @@ if($name -like 'RL78_G16_*'){
     # Check the actual linker output before creating any programmer/update image.
     & (Join-Path $PSScriptRoot 'validate_scfg.ps1') -Project $Project -CheckOnly `
         -LinkedImagePath (Join-Path $Project ('DefaultBuild\'+$projectName+'.hex'))
+    if($Kind -eq 'boot'){
+        # Validate the actual filled/divided programmer HEX independently.
+        & (Join-Path $PSScriptRoot 'validate_scfg.ps1') -Project $Project -CheckOnly `
+            -LinkedImagePath (Join-Path $Project 'DefaultBuild\boot0000_1FFF.hex')
+    }
 }
 $map=Join-Path $Project ('DefaultBuild\'+$projectName+'.map')
 if($Kind -eq 'app') {
